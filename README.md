@@ -33,9 +33,15 @@ validation years 2009-2011 and evaluated once on test. Positive class = *unsolve
 
 * The random forest finds two thirds of the cases that stay unsolved; half of the cases it
   flags really do go cold, against 30% by chance. Gradient boosting is about equally good
-  on test (difference 0.003, paired bootstrap 95% interval -0.000 to +0.007,
+  on test (difference 0.003, paired bootstrap 95% interval 0.000 to +0.007,
   `bootstrap_ci.csv`); the random forest was chosen because it was best on validation.
 * Most important inputs: the investigating agency, the weapon and the county.
+* Review capacity: a department that can only give 1 in 10 cases a second look and takes
+  the 10% with the highest predicted risk reviews cases that go cold 69% of the time,
+  2.3 times as often as a random 10% (`capacity.csv`, figure 14).
+* Reason codes: with `--explain` (batch) or `?explain=true` (API) every case gets the
+  three inputs that raise its risk the most. Among flagged test cases the agency is the
+  top reason in about half of the cases, then the weapon.
 * Bias audit: cases with Black victims are flagged more often (52% vs 27% for White
   victims). This mirrors real differences in clearance rates (39.5% vs 20.7% unsolved),
   but the false-positive rate is also higher (0.39 vs 0.20). Per-group thresholds chosen
@@ -136,7 +142,7 @@ or `$env:PYTHONPATH="src"` in Windows PowerShell):
 | 4. Learning curve | `python -m homicide.learning_curve` | `learning_curve.csv` | ~10 min |
 | 5. Drift monitoring | `python -m homicide.monitor` | `drift_report.csv`, `performance_by_year.csv` | ~30 s |
 | 6. Cluster detector | `python -m homicide.cluster` | `elbow.csv`, `clusters.csv`, `gary_check.json` | ~10 min |
-| 7. Figures | `python -m homicide.figures` | `reports/figures/fig01...fig13` | ~15 s |
+| 7. Figures | `python -m homicide.figures` | `reports/figures/fig01...fig14` | ~15 s |
 
 \*on 2 CPU cores. Every figure is produced by step 7 from the files of steps 1-6; the
 table in `src/homicide/figures.py` lists which file each figure comes from, and the
@@ -153,6 +159,7 @@ The final report is in [`reports/report.pdf`](reports/report.pdf).
 
 ```bash
 python -m homicide.predict examples/sample_input.csv predictions.csv
+python -m homicide.predict examples/sample_input.csv predictions.csv --explain   # + reason codes
 ```
 
 **REST API:**
@@ -163,7 +170,7 @@ uvicorn app.main:app --port 8000          # then open http://localhost:8000/docs
 ```
 
 ```bash
-curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" \
+curl -X POST "http://localhost:8000/predict?explain=true" -H "Content-Type: application/json" \
   -H "X-API-Key: change-me" \
   -d '[{"Year": 2014, "State": "Indiana", "City": "Lake", "Victim Sex": "Female",
         "Victim Age": 31, "Victim Race": "Black", "Weapon": "Strangulation"}]'

@@ -11,7 +11,8 @@ Endpoints
 GET  /health    -- liveness check for uptime monitoring and the Kubernetes probes
 GET  /metrics   -- the four golden signals (latency, traffic, errors, saturation) plus
                    the share of flagged cases, to spot prediction drift (lecture 17)
-POST /predict   -- one or more cases in (at most MAX_CASES), probabilities and flags out
+POST /predict   -- one or more cases in (at most MAX_CASES), probabilities and flags out;
+                   with ``?explain=true`` also the top 3 inputs that raise each case's risk
 
 Security: set the environment variable ``API_KEY`` to require the header
 ``X-API-Key: <key>`` on /predict and /metrics. The service stores no case data on disk;
@@ -83,11 +84,19 @@ class Case(BaseModel):
     record_source: str = Field("FBI", alias="Record Source")
 
 
+class Factor(BaseModel):
+    """One input that raises the predicted risk of a case (reason code)."""
+    input: str
+    value: str
+    effect: float = Field(description="drop in p_unsolved when this input is set to unknown")
+
+
 class Prediction(BaseModel):
     """Model output for one case."""
     p_unsolved: float
     p_solved: float
     likely_to_go_cold: bool
+    top_factors: list[Factor] | None = None
 
 
 @app.middleware("http")
@@ -143,8 +152,8 @@ def metrics() -> dict:
 
 
 @app.post("/predict", response_model=list[Prediction], dependencies=[Depends(check_key)])
-def predict(cases: list[Case]) -> list[Prediction]:
-    """Score one or more cases."""
+def predict(cases: list[Case], explain: bool = False) -> list[Prediction]:
+    """Score one or more cases; ``explain=true`` adds reason codes per case."""
     if not cases or len(cases) > MAX_CASES:
         raise HTTPException(status_code=422, detail=f"send between 1 and {MAX_CASES} cases")
     df = pd.DataFrame([c.model_dump(by_alias=True) for c in cases])
@@ -153,6 +162,7 @@ def predict(cases: list[Case]) -> list[Prediction]:
     STATS["cases_scored"] += len(result)
     STATS["cases_flagged"] += int(result["likely_to_go_cold"].sum())
     P_UNSOLVED.extend(result["p_unsolved"].tolist())
+    factors = model.explain(df) if explain else [None] * len(result)
     return [Prediction(p_unsolved=r.p_unsolved, p_solved=r.p_solved,
-                       likely_to_go_cold=bool(r.likely_to_go_cold))
-            for r in result.itertuples()]
+                       likely_to_go_cold=bool(r.likely_to_go_cold), top_factors=f)
+            for r, f in zip(result.itertuples(), factors)]

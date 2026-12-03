@@ -23,6 +23,7 @@ fig10  Drift (PSI) per feature                       reports/metrics/drift_repor
 fig11  Test performance per year                     reports/metrics/performance_by_year.csv
 fig12  Calibration (reliability) on test             reports/metrics/calibration.csv
 fig13  Learning curve of the selected model          reports/metrics/learning_curve.csv
+fig14  Precision and recall per review capacity      reports/metrics/capacity.csv
 =====  ============================================  =========================================
 """
 
@@ -331,9 +332,32 @@ def fig13_learning_curve(cfg):
     _save(fig, cfg, "fig13_learning_curve")
 
 
+def fig14_capacity(cfg):
+    """Precision and recall when only the top share of cases (by predicted risk) is reviewed."""
+    path = cfg["paths"]["metrics_dir"] / "capacity.csv"
+    if not path.exists():
+        return
+    cap = pd.read_csv(path)
+    x = cap["share_reviewed"] * 100
+    fig, ax = plt.subplots(figsize=(6, 3.6))
+    ax.plot(x, cap["precision"], color=SERIES[2], marker="o", markersize=6,
+            label="precision (share of reviewed cases that go cold)")
+    ax.plot(x, cap["recall"], color=SERIES[0], marker="o", markersize=6,
+            label="recall (share of all cold cases reviewed)")
+    base = (cap["precision"] / cap["lift"]).iloc[0]
+    ax.axhline(base, color=GREY, linestyle="--", linewidth=1.2, label="precision of a random review")
+    ax.set_ylim(0, 1)
+    ax.set_xlabel("share of cases reviewed, highest risk first (%)")
+    ax.set_ylabel("share")
+    ax.legend(loc="lower right", fontsize=8)
+    ax.set_title("What a review capacity buys (test years)")
+    _save(fig, cfg, "fig14_capacity")
+
+
 ALL = [fig01_unsolved_by_year, fig02_unsolved_by_weapon, fig03_model_comparison,
        fig04_pr_curves, fig05_confusion, fig06_importance, fig07_bias, fig08_elbow, fig09_gary,
-       fig10_drift, fig11_performance_by_year, fig12_calibration, fig13_learning_curve]
+       fig10_drift, fig11_performance_by_year, fig12_calibration, fig13_learning_curve,
+       fig14_capacity]
 
 
 def run(cfg):

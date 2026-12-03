@@ -102,3 +102,13 @@ def test_predict_handles_missing_columns(raw, cfg, tmp_path):
     out = SolvabilityModel(path).predict(pd.DataFrame({"Year": [2014], "State": ["Texas"],
                                                        "Weapon": ["Handgun"]}))
     assert 0 <= out["p_unsolved"].iloc[0] <= 1
+
+
+def test_capacity_curve_matches_hand_count():
+    from homicide.evaluate import capacity_curve  # pylint: disable=import-outside-toplevel
+    y = np.array([1, 1, 0, 0, 1, 0, 0, 0, 0, 0])
+    p = np.array([.9, .8, .7, .6, .5, .4, .3, .2, .1, 0.])
+    cap = capacity_curve(y, p, shares=(0.2, 0.5))
+    assert cap["precision"].tolist() == [1.0, 0.6]
+    assert cap["recall"].round(3).tolist() == [0.667, 1.0]
+    assert cap["lift"].round(2).tolist() == [round(1 / 0.3, 2), 2.0]

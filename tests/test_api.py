@@ -86,3 +86,13 @@ def test_input_validation(client):
     bad = [{"Year": 2014, "State": "Texas", "Victim Age": -5}]
     assert client.post("/predict", json=bad, headers=KEY).status_code == 422
     assert client.post("/predict", json=[], headers=KEY).status_code == 422
+
+
+def test_predict_with_reason_codes(client):
+    r = client.post("/predict?explain=true", json=CASES, headers=KEY)
+    assert r.status_code == 200
+    for o in r.json():
+        assert o["top_factors"] is not None and len(o["top_factors"]) <= 3
+        assert all(f["effect"] > 0 and f["input"] != "Year" for f in o["top_factors"])
+    plain = client.post("/predict", json=CASES, headers=KEY).json()
+    assert all(o["top_factors"] is None for o in plain)

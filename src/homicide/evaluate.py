@@ -128,6 +128,26 @@ def bootstrap_comparison(preds: pd.DataFrame, reference: str, n_boot: int = 1000
     return pd.DataFrame(rows)
 
 
+def capacity_curve(y: np.ndarray, proba: np.ndarray,
+                   shares: tuple[float, ...] = (0.05, 0.1, 0.2, 0.3, 0.4, 0.5)) -> pd.DataFrame:
+    """Precision and recall when a department can only review a fixed share of its cases.
+
+    Cases are sorted by predicted risk and the top share is reviewed. ``lift`` is the
+    precision divided by the share of unsolved cases, so 2.0 means the reviewed cases go
+    cold twice as often as cases picked at random. This turns the model into a number a
+    department can plan with ("we can give 1 in 10 cases a second look")."""
+    order = np.argsort(-proba, kind="stable")
+    y_sorted = np.asarray(y)[order]
+    base = y_sorted.mean()
+    rows = []
+    for share in shares:
+        k = max(1, int(round(share * len(y_sorted))))
+        tp = int(y_sorted[:k].sum())
+        rows.append({"share_reviewed": share, "cases_reviewed": k, "precision": tp / k,
+                     "recall": tp / y_sorted.sum(), "lift": (tp / k) / base})
+    return pd.DataFrame(rows)
+
+
 def bias_audit(df: pd.DataFrame, proba: np.ndarray, threshold: float,
                groups: list[str]) -> pd.DataFrame:
     """Per-group error rates. Positive class = unsolved."""
@@ -187,6 +207,9 @@ def run(cfg: dict) -> dict:
     p_best, thr = probas[best["model_name"]], best["threshold"]
     audit = bias_audit(test.reset_index(drop=True), p_best, thr, AUDIT_GROUPS)
     audit.to_csv(out / "bias_audit.csv", index=False)
+
+    # Review capacity: precision and recall when only the top share of cases is reviewed
+    capacity_curve(y_test, p_best).to_csv(out / "capacity.csv", index=False)
 
     # Calibration of the selected model
     calib = calibration(y_test, p_best)
