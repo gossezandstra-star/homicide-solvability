@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case check - homicide solvability</title>
+<style>
+  :root {
+    --ink: #17212b; --ink2: #556270; --line: #dfe3e8; --paper: #f6f7f9; --card: #ffffff;
+    --accent: #1f5f8b; --risk: #b3412c; --ok: #2e7d4f; --bar: #e9edf1;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 15px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { background: var(--ink); color: #fff; padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 650; }
+  header p { margin: 4px 0 0; color: #c9d2db; font-size: 13px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px;
+         display: grid; grid-template-columns: 1fr 380px; gap: 20px; align-items: start; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+  fieldset { border: 0; padding: 0; margin: 0 0 16px; }
+  legend { font-weight: 650; font-size: 13px; text-transform: uppercase; letter-spacing: .04em;
+           color: var(--ink2); margin-bottom: 8px; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; }
+  label { display: block; font-size: 13px; color: var(--ink2); }
+  select, input { width: 100%; margin-top: 3px; padding: 8px 9px; font: inherit; color: var(--ink);
+                  border: 1px solid #c8ced6; border-radius: 6px; background: #fff; }
+  select:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+  .hint { font-size: 12px; color: var(--ink2); margin-top: 3px; }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  button { font: inherit; border-radius: 6px; cursor: pointer; }
+  .ex { background: #fff; border: 1px solid var(--line); padding: 6px 10px; font-size: 13px; color: var(--accent); }
+  .ex:hover { border-color: var(--accent); }
+  .go { background: var(--accent); color: #fff; border: 0; padding: 10px 18px; font-weight: 600; }
+  .go:disabled { opacity: .6; cursor: wait; }
+  .result h2 { margin: 0 0 4px; font-size: 15px; color: var(--ink2); font-weight: 600; }
+  .pct { font-size: 54px; font-weight: 700; line-height: 1.05; }
+  .verdict { display: inline-block; margin: 6px 0 14px; padding: 3px 10px; border-radius: 999px;
+             font-size: 13px; font-weight: 600; }
+  .verdict.cold { background: #fbe9e5; color: var(--risk); }
+  .verdict.fine { background: #e6f3ec; color: var(--ok); }
+  .bar { position: relative; height: 12px; background: var(--bar); border-radius: 6px; margin: 4px 0 6px; }
+  .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--risk); }
+  .mark { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--ink); }
+  .scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink2); }
+  .facts { font-size: 13px; color: var(--ink2); margin: 10px 0 0; }
+  .reasons { margin: 16px 0 0; padding: 0; list-style: none; }
+  .reasons li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0;
+                border-top: 1px solid var(--line); font-size: 14px; }
+  .reasons b { font-weight: 600; }
+  .up { color: var(--risk); font-weight: 600; white-space: nowrap; }
+  .note { font-size: 12px; color: var(--ink2); margin-top: 16px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .error { color: var(--risk); font-size: 14px; }
+  .empty { color: var(--ink2); }
+  .key { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Case check: how likely is this homicide to stay unsolved?</h1>
+  <p>Random forest trained on FBI homicide reports 1980-2008. Decision support only: it ranks cases for a second look and never decides on a case or a suspect.</p>
+</header>
+
+<main>
+  <form id="form" class="card" autocomplete="off">
+    <div class="examples">
+      <button type="button" class="ex" data-ex="gary">Example: strangulation in Gary, 2014</button>
+      <button type="button" class="ex" data-ex="town">Example: domestic stabbing, small town</button>
+    </div>
+
+    <fieldset>
+      <legend>Place</legend>
+      <div class="row">
+        <label>State <select id="State" required></select></label>
+        <label>County <select id="City"></select></label>
+        <label>Police agency <select id="Agency Code"></select>
+          <div class="hint" id="agencyHint"></div></label>
+        <label>Agency type <select id="Agency Type"></select></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>When</legend>
+      <div class="row">
+        <label>Year <input id="Year" type="number" min="1980" max="2030" value="2014" required></label>
+        <label>Month <select id="Month"></select></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Crime</legend>
+      <div class="row">
+        <label>Crime type <select id="Crime Type"></select></label>
+        <label>Weapon <select id="Weapon"></select></label>
+        <label>Other victims in the same incident <input id="Victim Count" type="number" min="0" max="100" value="0"></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Victim</legend>
+      <div class="row">
+        <label>Sex <select id="Victim Sex"></select></label>
+        <label>Age <input id="Victim Age" type="number" min="0" max="120" placeholder="unknown"></label>
+        <label>Race <select id="Victim Race"></select></label>
+        <label>Ethnicity <select id="Victim Ethnicity"></select></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="key" id="keyBox">
+      <legend>Access</legend>
+      <label>API key <input id="apiKey" type="password" placeholder="X-API-Key"></label>
+    </fieldset>
+
+    <button class="go" id="go" type="submit">Check this case</button>
+  </form>
+
+  <section class="card result" id="result" aria-live="polite">
+    <p class="empty">Fill in a case, or pick an example, and press <b>Check this case</b>.</p>
+  </section>
+</main>
+
+<script>
+const MONTHS = ["January","February","March","April","May","June","July","August",
+                "September","October","November","December"];
+const LABELS = {"Agency Code": "Police agency", "City": "County", "State": "State",
+  "Agency Type": "Agency type", "Crime Type": "Crime type", "Month": "Month",
+  "Victim Sex": "Victim sex", "Victim Age": "Victim age", "Victim Race": "Victim race",
+  "Victim Ethnicity": "Victim ethnicity", "Weapon": "Weapon", "Victim Count": "Other victims",
+  "Record Source": "Record source"};
+const REFERENCE = {"Agency Code": "an average agency", "City": "an average county",
+  "Victim Age": "a typical age", "Victim Count": "a typical case", "State": "California",
+  "Agency Type": "Municipal Police", "Crime Type": "Murder or Manslaughter", "Month": "July",
+  "Victim Sex": "Male", "Victim Race": "White", "Victim Ethnicity": "Unknown",
+  "Weapon": "Handgun", "Record Source": "FBI"};
+const EXAMPLES = {
+  gary: {"State": "Indiana", "City": "Lake", "Agency Code": "IN04505", "Year": 2014, "Month": "July",
+         "Crime Type": "Murder or Manslaughter", "Weapon": "Strangulation", "Victim Count": 0,
+         "Victim Sex": "Female", "Victim Age": 31, "Victim Race": "Black", "Victim Ethnicity": "Unknown"},
+  town: {"State": "Iowa", "City": "Story", "Agency Code": "", "Year": 2012, "Month": "March",
+         "Crime Type": "Murder or Manslaughter", "Weapon": "Knife", "Victim Count": 0,
+         "Victim Sex": "Female", "Victim Age": 44, "Victim Race": "White", "Victim Ethnicity": "Not Hispanic"}
+};
+const $ = id => document.getElementById(id);
+let LOOKUP = {}, THRESHOLD = 0.5, KEY_NEEDED = false;
+
+function fill(sel, items, keep) {
+  sel.innerHTML = "";
+  for (const it of items) {
+    const [value, text] = Array.isArray(it) ? it : [it, it];
+    const o = document.createElement("option"); o.value = value; o.textContent = text; sel.append(o);
+  }
+  if (keep !== undefined && [...sel.options].some(o => o.value === String(keep))) sel.value = keep;
+}
+
+function agencies() {
+  const list = (LOOKUP[$("State").value] || {})[$("City").value] || [];
+  return list;
+}
+
+function onState(county) {
+  const counties = Object.keys(LOOKUP[$("State").value] || {}).sort();
+  fill($("City"), [["Unknown", "Unknown county"], ...counties.map(c => [c, c])], county ?? "Unknown");
+  onCounty();
+}
+
+function onCounty(code) {
+  const list = agencies();
+  fill($("Agency Code"), [["Unknown", "Unknown agency"],
+       ...list.map(([c, name, kind, n]) => [c, `${name} (${kind})`])], code ?? (list[0] ? list[0][0] : "Unknown"));
+  onAgency();
+}
+
+function onAgency() {
+  const a = agencies().find(x => x[0] === $("Agency Code").value);
+  $("agencyHint").textContent = a ? `${a[3].toLocaleString()} cases from this agency in the training years` :
+    "The model then uses the average of all agencies.";
+  if (a) $("Agency Type").value = a[2];
+}
+
+function setForm(ex) {
+  $("State").value = ex["State"]; onState(ex["City"]); onCounty(ex["Agency Code"] || undefined);
+  for (const [k, v] of Object.entries(ex)) {
+    if (["State", "City", "Agency Code"].includes(k)) continue;
+    $(k).value = v;
+  }
+}
+
+function caseFromForm() {
+  const c = {"Record Source": "FBI"};
+  for (const k of ["State", "City", "Agency Code", "Agency Type", "Month", "Crime Type", "Weapon",
+                   "Victim Sex", "Victim Race", "Victim Ethnicity"]) c[k] = $(k).value;
+  c["Year"] = Number($("Year").value);
+  c["Victim Count"] = Number($("Victim Count").value || 0);
+  const age = $("Victim Age").value;
+  if (age !== "") c["Victim Age"] = Number(age);
+  return c;
+}
+
+function valueText(f) {
+  if (f.input === "Agency Code") {
+    const a = agencies().find(x => x[0] === f.value);
+    return a ? a[1] : f.value;
+  }
+  return f.value;
+}
+
+function show(p, c) {
+  const pct = Math.round(p.p_unsolved * 100), thr = Math.round(THRESHOLD * 100);
+  const reasons = (p.top_factors || []).map(f =>
+    `<li><span><b>${LABELS[f.input] || f.input}: ${valueText(f)}</b><br>
+     <span class="hint">compared with ${REFERENCE[f.input] || "a typical value"}</span></span>
+     <span class="up">+${Math.round(f.effect * 100)} pts</span></li>`).join("");
+  $("result").innerHTML = `
+    <h2>Predicted chance that the case stays unsolved</h2>
+    <div class="pct">${pct}%</div>
+    <span class="verdict ${p.likely_to_go_cold ? "cold" : "fine"}">
+      ${p.likely_to_go_cold ? "Likely to go cold: worth a second look" : "Not flagged"}</span>
+    <div class="bar"><div class="fill" style="width:${pct}%"></div>
+      <div class="mark" style="left:${thr}%" title="flag threshold"></div></div>
+    <div class="scale"><span>0%</span><span>flag at ${thr}%</span><span>100%</span></div>
+    <p class="facts">On average 30% of homicides stay unsolved. Of the cases the model flags,
+      about half really go cold (test years 2012-2014).</p>
+    ${reasons ? `<h2 style="margin-top:16px">What raises the risk most</h2><ul class="reasons">${reasons}</ul>`
+              : `<p class="facts">No input raises the risk by more than half a point compared with a typical case.</p>`}
+    <p class="note">The model only sees information known on the first day: place, agency, weapon
+      and victim. It has never seen witnesses, forensics or how the investigation goes, and its
+      error rates differ by victim group. Use it to decide which cases get a second look, never
+      to decide on a case or a suspect.</p>`;
+}
+
+async function check(ev) {
+  ev.preventDefault();
+  const c = caseFromForm();
+  $("go").disabled = true;
+  try {
+    const headers = {"Content-Type": "application/json"};
+    if (KEY_NEEDED) headers["X-API-Key"] = $("apiKey").value;
+    const r = await fetch("predict?explain=true", {method: "POST", headers, body: JSON.stringify([c])});
+    if (!r.ok) {
+      const msg = r.status === 401 ? "Wrong or missing API key." : `The service answered ${r.status}.`;
+      $("result").innerHTML = `<p class="error">${msg}</p>`; return;
+    }
+    show((await r.json())[0], c);
+  } catch (e) {
+    $("result").innerHTML = `<p class="error">Could not reach the service: ${e.message}</p>`;
+  } finally { $("go").disabled = false; }
+}
+
+async function init() {
+  const [opt, health, look] = await Promise.all([
+    fetch("options").then(r => r.json()), fetch("health").then(r => r.json()),
+    fetch("lookup.json").then(r => r.ok ? r.json() : {})]);
+  LOOKUP = look; THRESHOLD = opt.threshold; KEY_NEEDED = health.api_key_required;
+  $("keyBox").style.display = KEY_NEEDED ? "block" : "none";
+  const cats = opt.categories;
+  fill($("State"), cats["State"], "Indiana");
+  fill($("Agency Type"), cats["Agency Type"], "Municipal Police");
+  fill($("Crime Type"), cats["Crime Type"], "Murder or Manslaughter");
+  fill($("Month"), MONTHS.filter(m => cats["Month"].includes(m)), "July");
+  fill($("Weapon"), cats["Weapon"], "Handgun");
+  fill($("Victim Sex"), cats["Victim Sex"], "Male");
+  fill($("Victim Race"), cats["Victim Race"], "White");
+  fill($("Victim Ethnicity"), cats["Victim Ethnicity"], "Unknown");
+  onState("Lake");
+  $("State").onchange = () => onState();
+  $("City").onchange = () => onCounty();
+  $("Agency Code").onchange = onAgency;
+  $("form").onsubmit = check;
+  document.querySelectorAll(".ex").forEach(b => b.onclick = () => setForm(EXAMPLES[b.dataset.ex]));
+}
+init();
+</script>
+</body>
+</html>

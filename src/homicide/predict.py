@@ -36,6 +36,8 @@ NUMERIC_INPUTS = ("Victim Age", "Victim Count", "Year")
 # The year is not information about the case itself, and the trees cannot use it beyond
 # the training years (importance 0), so it is left out of the reason codes.
 NOT_EXPLAINED = ("Year",)
+# Effects below half a percentage point are noise from the forest, not a reason.
+MIN_EFFECT = 0.005
 # Reference value per input for the reason codes. One-hot inputs are compared with their
 # most common value in the training years (data/processed/train.parquet, 1980-2008);
 # the other inputs fall back to "unknown", which the pipeline turns into the training
@@ -56,6 +58,18 @@ class SolvabilityModel:  # pylint: disable=too-few-public-methods
         self.columns = art["input_columns"]
         self.name = art["model_name"]
 
+    def categories(self) -> dict[str, list[str]]:
+        """The categories the one-hot encoder learned per input (rare ones excluded)."""
+        prep = self.pipeline.named_steps["prep"]
+        encoder = prep.named_transformers_["cat"]
+        columns = next(cols for name, _, cols in prep.transformers_ if name == "cat")
+        infrequent = getattr(encoder, "infrequent_categories_", None) or [None] * len(columns)
+        out = {}
+        for col, cats, rare in zip(columns, encoder.categories_, infrequent):
+            rare = set() if rare is None else {str(c) for c in rare}
+            out[col] = sorted(str(c) for c in cats if str(c) not in rare)
+        return out
+
     def _prepare(self, df: pd.DataFrame) -> pd.DataFrame:
         """Fill missing optional columns as unknown and clean the frame."""
         X = df.copy()
@@ -74,7 +88,7 @@ class SolvabilityModel:  # pylint: disable=too-few-public-methods
         in p_unsolved when it is replaced, so a positive effect means "this value makes
         the case look more likely to go cold than a typical value would". The year is left
         out (see ``NOT_EXPLAINED``). The result is a list per case of the ``top`` inputs
-        with a positive effect.
+        with an effect of at least ``MIN_EFFECT``.
         """
         X = self._prepare(df).reset_index(drop=True)
         p = self.pipeline.predict_proba(X)[:, 1]
@@ -90,7 +104,7 @@ class SolvabilityModel:  # pylint: disable=too-few-public-methods
             ranked = sorted(((col, float(e[i])) for col, e in effects.items()),
                             key=lambda t: t[1], reverse=True)
             out.append([{"input": col, "value": str(X.at[i, col]), "effect": round(eff, 4)}
-                        for col, eff in ranked[:top] if eff > 0])
+                        for col, eff in ranked[:top] if eff >= MIN_EFFECT])
         return out
 
     def predict(self, df: pd.DataFrame) -> pd.DataFrame:

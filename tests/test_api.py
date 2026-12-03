@@ -96,3 +96,10 @@ def test_predict_with_reason_codes(client):
         assert all(f["effect"] > 0 and f["input"] != "Year" for f in o["top_factors"])
     plain = client.post("/predict", json=CASES, headers=KEY).json()
     assert all(o["top_factors"] is None for o in plain)
+
+
+def test_form_and_options(client):
+    assert "Case check" in client.get("/").text
+    opt = client.get("/options").json()
+    assert "Weapon" in opt["categories"] and 0 < opt["threshold"] < 1
+    assert client.get("/health").json()["api_key_required"] is True

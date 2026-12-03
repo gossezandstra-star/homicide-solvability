@@ -93,8 +93,10 @@ src/homicide/
   monitor.py             drift monitoring (KS, chi-square, PSI) and performance per year
   cluster.py             k-modes cluster detector + Gary, Indiana check
   figures.py             recreates every figure in reports/figures
-  predict.py             batch demo: CSV in, predictions out
-app/main.py              FastAPI service (/health, /predict, /metrics)
+  predict.py             batch demo: CSV in, predictions out (+ reason codes)
+  lookup.py              states, counties and agencies for the web form
+app/main.py              FastAPI service (/, /options, /health, /predict, /metrics)
+app/static/              web form (index.html) and its lookup table
 notebooks/               walkthrough notebook that calls the modules above
 tests/                   unit tests (synthetic data, no download needed)
 reports/figures          all figures used in the report
@@ -161,6 +163,16 @@ The final report is in [`reports/report.pdf`](reports/report.pdf).
 python -m homicide.predict examples/sample_input.csv predictions.csv
 python -m homicide.predict examples/sample_input.csv predictions.csv --explain   # + reason codes
 ```
+
+**Web form (fill in a case, see its risk and reason codes):**
+
+```bash
+uvicorn app.main:app --port 8000          # then open http://localhost:8000/
+```
+
+The page lists the states, counties and agencies of the training years
+(`app/static/lookup.json`, made by `python -m homicide.lookup`) and calls
+`/predict?explain=true`. When `API_KEY` is set, the page asks for the key.
 
 **REST API:**
 

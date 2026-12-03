@@ -2,12 +2,15 @@
 PY ?= python
 export PYTHONPATH := src
 
-.PHONY: all data train evaluate curve monitor cluster figures demo api test docker clean
+.PHONY: all data lookup train evaluate curve monitor cluster figures demo api test docker clean
 
-all: data train evaluate curve monitor cluster figures
+all: data lookup train evaluate curve monitor cluster figures
 
 data:      ## clean the raw CSV and write the train/val/test split
 	$(PY) -m homicide.data
+
+lookup:    ## states, counties and agencies for the web form (app/static/lookup.json)
+	$(PY) -m homicide.lookup
 
 train:     ## baseline + tuned classifiers, select the best on validation
 	$(PY) -m homicide.train
@@ -30,7 +33,7 @@ figures:   ## recreate every figure in reports/figures
 demo:      ## batch demo: CSV in, predictions out
 	$(PY) -m homicide.predict examples/sample_input.csv examples/sample_output.csv
 
-api:       ## start the REST API on http://localhost:8000/docs
+api:       ## start the API; web form on http://localhost:8000/, docs on /docs
 	uvicorn app.main:app --port 8000
 
 test:

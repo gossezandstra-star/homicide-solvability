@@ -8,6 +8,8 @@ or with Docker / Kubernetes (see README). Interactive docs: http://localhost:800
 
 Endpoints
 ---------
+GET  /          -- web form: fill in a case and see its risk and reason codes
+GET  /options   -- the values the model knows per input (for the form)
 GET  /health    -- liveness check for uptime monitoring and the Kubernetes probes
 GET  /metrics   -- the four golden signals (latency, traffic, errors, saturation) plus
                    the share of flagged cases, to spot prediction drift (lecture 17)
@@ -31,6 +33,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Request, Security
+from fastapi.responses import FileResponse
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -44,6 +47,7 @@ from homicide.predict import SolvabilityModel
 MODEL_PATH = Path(os.environ.get("MODEL_PATH", Path(__file__).resolve().parents[1]
                                  / "models" / "best_model.joblib"))
 
+STATIC = Path(__file__).resolve().parent / "static"
 API_KEY = os.environ.get("API_KEY")                  # unset = no key needed (local demo)
 MAX_CASES = int(os.environ.get("MAX_CASES", "1000"))  # per request, protects the service
 
@@ -119,7 +123,28 @@ async def track_requests(request: Request, call_next):
 @app.get("/health")
 def health() -> dict:
     """Liveness check."""
-    return {"status": "ok", "model": model.name, "threshold": model.threshold}
+    return {"status": "ok", "model": model.name, "threshold": model.threshold,
+            "api_key_required": bool(API_KEY)}
+
+
+@app.get("/", include_in_schema=False)
+def form() -> FileResponse:
+    """Web form for one case (static page that calls /options and /predict)."""
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/lookup.json", include_in_schema=False)
+def lookup() -> FileResponse:
+    """States, counties and agencies from the training years (see homicide.lookup)."""
+    if not (STATIC / "lookup.json").exists():
+        raise HTTPException(status_code=404, detail="run python -m homicide.lookup first")
+    return FileResponse(STATIC / "lookup.json", media_type="application/json")
+
+
+@app.get("/options")
+def options() -> dict:
+    """Values the model knows for every one-hot input, plus the decision threshold."""
+    return {"categories": model.categories(), "threshold": model.threshold}
 
 
 def _saturation() -> dict:
