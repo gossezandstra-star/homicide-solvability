@@ -3,7 +3,7 @@
 61.501 Production Ready Machine Learning (SUTD, 2026) - group project, theme *AI for Social Good*.
 
 Rick van Kammen (1012178) · Gosse Zandstra (1012168) · Tim Krol (1012167) ·
-Nishant Maheshwari (1012067) · Logan Fan Stephens (1012114)
+Logan Fan Stephens (1012114)
 
 About 3 in 10 US homicides are never solved. This project builds two classical
 (non-deep-learning) tools that could help police spend their attention better:
