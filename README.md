@@ -130,7 +130,7 @@ and put it at `data/raw/database.csv`.
 All randomness is fixed with `seed: 42` in `config.yaml`. Run from the project root:
 
 ```bash
-make all          # = the seven commands below
+make all          # = the eight commands below
 ```
 
 or step by step (if you skipped `pip install -e .`, first run `export PYTHONPATH=src`,
@@ -145,6 +145,7 @@ or `$env:PYTHONPATH="src"` in Windows PowerShell):
 | 5. Drift monitoring | `python -m homicide.monitor` | `drift_report.csv`, `performance_by_year.csv` | ~30 s |
 | 6. Cluster detector | `python -m homicide.cluster` | `elbow.csv`, `clusters.csv`, `gary_check.json` | ~10 min |
 | 7. Figures | `python -m homicide.figures` | `reports/figures/fig01...fig14` | ~15 s |
+| 8. Web-form lookup | `python -m homicide.lookup` | `app/static/lookup.json` | ~5 s |
 
 \*on 2 CPU cores. Every figure is produced by step 7 from the files of steps 1-6; the
 table in `src/homicide/figures.py` lists which file each figure comes from, and the
